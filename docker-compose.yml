@@ -1,0 +1,40 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: gameshelf
+      POSTGRES_USER: ${DB_USER:-gameshelf}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    volumes:
+      - gameshelf-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d gameshelf"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_URL: jdbc:postgresql://db:5432/gameshelf
+      DB_USER: ${DB_USER:-gameshelf}
+      DB_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+      GAMESHELF_VILNIUS_ADMIN_PASSWORD: ${GAMESHELF_VILNIUS_ADMIN_PASSWORD:?Set admin password in .env}
+      GAMESHELF_VILNIUS_STAFF_PASSWORD: ${GAMESHELF_VILNIUS_STAFF_PASSWORD:?Set staff password in .env}
+      GAMESHELF_KAUNAS_ADMIN_PASSWORD: ${GAMESHELF_KAUNAS_ADMIN_PASSWORD:?Set admin password in .env}
+    ports:
+      - "8080:8080"
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8080/actuator/health >/dev/null"]
+      interval: 10s
+      timeout: 3s
+      retries: 15
+      start_period: 30s
+
+volumes:
+  gameshelf-db:
